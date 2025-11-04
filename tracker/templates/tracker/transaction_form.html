@@ -1,0 +1,131 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}{% if form.instance.pk %}Редактировать{% else %}Добавить{% endif %} транзакцию{% endblock %}
+
+{% block content %}
+    <h1 class="mb-4">{% if form.instance.pk %}Редактировать{% else %}Добавить{% endif %} транзакцию</h1>
+
+    <form method="post" id="transactionForm" data-categories-url="{% url 'ajax_load_categories' %}" data-subcategories-url="{% url 'ajax_load_subcategories' %}">
+        {% csrf_token %}
+        
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="{{ form.date.id_for_label }}" class="form-label">{{ form.date.label }}</label>
+                {{ form.date }}
+                {% if form.date.errors %}<div class="invalid-feedback d-block">{{ form.date.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="{{ form.status.id_for_label }}" class="form-label">{{ form.status.label }}</label>
+                {{ form.status }}
+                {% if form.status.errors %}<div class="invalid-feedback d-block">{{ form.status.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label for="{{ form.type.id_for_label }}" class="form-label">{{ form.type.label }}</label>
+                {{ form.type }}
+                {% if form.type.errors %}<div class="invalid-feedback d-block">{{ form.type.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-4 mb-3">
+                <label for="{{ form.category.id_for_label }}" class="form-label">{{ form.category.label }}</label>
+                {{ form.category }}
+                {% if form.category.errors %}<div class="invalid-feedback d-block">{{ form.category.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-4 mb-3">
+                <label for="{{ form.subcategory.id_for_label }}" class="form-label">{{ form.subcategory.label }}</label>
+                {{ form.subcategory }}
+                {% if form.subcategory.errors %}<div class="invalid-feedback d-block">{{ form.subcategory.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="{{ form.amount.id_for_label }}" class="form-label">{{ form.amount.label }}</label>
+                {{ form.amount }}
+                {% if form.amount.errors %}<div class="invalid-feedback d-block">{{ form.amount.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="mb-3">
+            <label for="{{ form.comment.id_for_label }}" class="form-label">{{ form.comment.label }}</label>
+            {{ form.comment }}
+            {% if form.comment.errors %}<div class="invalid-feedback d-block">{{ form.comment.errors }}</div>{% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-success">Сохранить</button>
+        <a href="{% url 'transaction-list' %}" class="btn btn-secondary">Отмена</a>
+    </form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const typeSelect = document.querySelector('#id_type');
+    const categorySelect = document.querySelector('#id_category');
+    const subcategorySelect = document.querySelector('#id_subcategory');
+    const form = document.querySelector('#transactionForm');
+    const categoriesUrl = form.dataset.categoriesUrl;
+    const subcategoriesUrl = form.dataset.subcategoriesUrl;
+
+    function updateSelect(selectElement, options, selectedValue) {
+        selectElement.innerHTML = '<option value="">---------</option>';
+        options.forEach(function (option) {
+            const optionElement = document.createElement('option');
+            optionElement.value = option.id;
+            optionElement.textContent = option.name;
+            if (option.id == selectedValue) {
+                optionElement.selected = true;
+            }
+            selectElement.appendChild(optionElement);
+        });
+    }
+
+    typeSelect.addEventListener('change', function () {
+        const typeId = this.value;
+        if (typeId) {
+            fetch(`${categoriesUrl}?type=${typeId}`)
+                .then(response => response.json())
+                .then(data => {
+                    updateSelect(categorySelect, data);
+                    subcategorySelect.innerHTML = '<option value="">---------</option>';
+                });
+        } else {
+            categorySelect.innerHTML = '<option value="">---------</option>';
+            subcategorySelect.innerHTML = '<option value="">---------</option>';
+        }
+    });
+
+    categorySelect.addEventListener('change', function () {
+        const categoryId = this.value;
+        if (categoryId) {
+            fetch(`${subcategoriesUrl}?category=${categoryId}`)
+                .then(response => response.json())
+                .then(data => {
+                    updateSelect(subcategorySelect, data);
+                });
+        } else {
+            subcategorySelect.innerHTML = '<option value="">---------</option>';
+        }
+    });
+
+    // --- Initial load for edit form ---
+    const initialTypeId = typeSelect.value;
+    const initialCategoryId = '{{ form.instance.category.pk|default_if_none:"" }}';
+    const initialSubcategoryId = '{{ form.instance.subcategory.pk|default_if_none:"" }}';
+
+    if (initialTypeId) {
+        fetch(`${categoriesUrl}?type=${initialTypeId}`)
+            .then(response => response.json())
+            .then(data => {
+                updateSelect(categorySelect, data, initialCategoryId);
+                
+                if (initialCategoryId) {
+                     fetch(`${subcategoriesUrl}?category=${initialCategoryId}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            updateSelect(subcategorySelect, data, initialSubcategoryId);
+                        });
+                }
+            });
+    }
+});
+</script>
+{% endblock %}
